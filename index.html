@@ -55,7 +55,24 @@ function home(){
 function leave(){if(review||(!end&&!answers.some(Boolean)))return home();ask('Leave this test?','Your unfinished answers will be cleared.','<button class="primary" onclick="home()">Leave test</button>')}
 function openTest(id){t=id;let title;[title,minutes,questions,images]=data[t];$('title').textContent=title;document.title=title+' · MechanicsPT';$('home').hidden=true;$('test').hidden=false;start(false)}
 function start(timed){modal.close();answers=questions.map(()=>'');review=false;end=timed?Date.now()+minutes*60000:0;$('summary').innerHTML='';tick();go(0)}
-function go(n){i=n;render();window.scrollTo(0,0)}
+function go(n,keepPlace=false){
+ const y=keepPlace && matchMedia('(min-width: 701px)').matches ? window.scrollY : 0;
+ i=n;
+ render();
+ window.scrollTo(0,y);
+ // A new diagram can briefly shrink the page until its dimensions are known.
+ let lastY=window.scrollY;
+ function restore(){
+  if(!this.isConnected || window.scrollY!==lastY)return;
+  window.scrollTo(0,y);
+  lastY=window.scrollY;
+ }
+ if(lastY<y){
+  for(const img of $('card').querySelectorAll('img')){
+   if(!img.complete)img.addEventListener('load',restore,{once:true});
+  }
+ }
+}
 function labels(){return [0,11].includes(t)?questions[i][1]:questions[i][1].map((_,j)=>abc[j])}
 function choose(j){
  if(review||expired())return;
@@ -82,7 +99,7 @@ function render(){
  const l=labels()[j],grid=t===6,sel=grid?a.split(',').includes(String(j+1)):t===17?a.includes(l):a===l,ok=grid?key.split(',').includes(String(j+1)):t===17?key.includes(l):key===l;
  return '<button class="'+(grid?'cell':'opt')+' '+(review?ok?'right':sel?'wrong':'':sel?'chosen':'')+'" aria-pressed="'+sel+'" '+(grid?'aria-label="Row '+(1+Math.floor(j/4))+', column '+(1+j%4)+'" ':'')+(review?'disabled':'')+' onclick="choose('+j+')">'+(grid?(sel?(review&&!ok?'×':'●'):review&&ok?'+':''):'<b>'+l+'</b>'+([0,11].includes(t)||v===l?'':esc(v))+'<em>'+(review&&ok?(sel?'Your answer':'Correct'):sel?(review?'Your answer':'✓'):'')+'</em>')+'</button>'
  }).join('');
- $('card').innerHTML='<div class="row"><span class="label">Question '+(i+1)+' / '+questions.length+'</span><small>'+(t===4?'Page ':'PDF page ')+page+'</small></div><h2>'+esc(q)+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+'<section class="'+(boxes.length?'':'solo')+'">'+(boxes.length?'<button class="picture '+([8,10,11].includes(t)?'big':'')+'" onclick="zoom()">'+pics()+'<span>Enlarge ↗</span></button>':'')+'<div id="options" class="'+(t===6?'grid':compact&&t!==5?'compact':'')+'">'+buttons+'</div></section>'+(review?'<div class="note"><b>'+(a?(a===key?'Correct':'Incorrect'):'Left blank')+(t===6?'':' · Answer '+(t===17?key.split('').join(' and '):key))+'</b><p>'+esc(why)+'</p></div>':'')+'<footer class="row"><button onclick="go(i-1)" '+(!i?'disabled':'')+'>← Back</button><button class="plain" id="clear" onclick="choose(-1)">Clear</button><button class="primary" onclick="'+(!last?'go(i+1)':review?'switchMode()':'submitTest()')+'">'+(!last?'Next →':review?'Try again':'Finish test')+'</button></footer>';
+ $('card').innerHTML='<div class="row"><span class="label">Question '+(i+1)+' / '+questions.length+'</span><small>'+(t===4?'Page ':'PDF page ')+page+'</small></div><h2>'+esc(q)+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+'<section class="'+(boxes.length?'':'solo')+'">'+(boxes.length?'<button class="picture '+([8,10,11].includes(t)?'big':'')+'" onclick="zoom()">'+pics()+'<span>Enlarge ↗</span></button>':'')+'<div id="options" class="'+(t===6?'grid':compact&&t!==5?'compact':'')+'">'+buttons+'</div></section>'+(review?'<div class="note"><b>'+(a?(a===key?'Correct':'Incorrect'):'Left blank')+(t===6?'':' · Answer '+(t===17?key.split('').join(' and '):key))+'</b><p>'+esc(why)+'</p></div>':'')+'<footer class="row"><button onclick="go(i-1,true)" '+(!i?'disabled':'')+'>← Back</button><button class="plain" id="clear" onclick="choose(-1)">Clear</button><button class="primary" onclick="'+(!last?'go(i+1,true)':review?'switchMode()':'submitTest()')+'">'+(!last?'Next →':review?'Try again':'Finish test')+'</button></footer>';
  $('finish').hidden=review||last;$('mode').textContent=review?'New test':end?'Restart / change mode':'Start '+timeText(minutes)+'-minute test';progress()
 }
 function zoom(){modal.className='viewer';modal.innerHTML='<div class="row"><button onclick="magnify(this)">Zoom in</button><button onclick="modal.close()">Close</button></div><div class="pane">'+pics()+'</div>';modal.showModal()}
@@ -102,6 +119,6 @@ function tick(){if(review||expired()||$('test').hidden)return;let s=Math.ceil((e
 document.addEventListener('keydown',e=>{if($('test').hidden||modal.open||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='INPUT')return;const key=e.key.toUpperCase();
 let j=labels().indexOf(key);
 if(t===11 && e.shiftKey && key.length===1)j=labels().indexOf(key+key);
-if(t!==6 && j>=0 && !e.repeat)choose(j);if(e.key==='ArrowRight'&&i<questions.length-1)go(i+1);if(e.key==='ArrowLeft'&&i)go(i-1)});
+if(t!==6 && j>=0 && !e.repeat)choose(j);if(e.key==='ArrowRight'&&i<questions.length-1)go(i+1,true);if(e.key==='ArrowLeft'&&i)go(i-1,true)});
 setInterval(tick,250);home()
 </script></html>
